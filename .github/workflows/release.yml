@@ -1,9 +1,10 @@
 name: Release
 
 on:
-  release:
-    types:
-      - published
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -20,7 +21,7 @@ jobs:
 
       - name: Check tag version
         run: |
-          tag_version="${{ github.event.release.tag_name }}"
+          tag_version="${GITHUB_REF_NAME}"
           tag_version="${tag_version#v}"
           package_version="$(bun -e "console.log(require('./package.json').version)")"
           if [ "$tag_version" != "$package_version" ]; then
@@ -34,5 +35,8 @@ jobs:
       - name: Attach release asset
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$RELEASE_TAG" dist/*.tgz --clobber
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes "Jaz Activepieces lake writer $RELEASE_TAG"
+          gh release upload "$RELEASE_TAG" dist/*.tgz --clobber
